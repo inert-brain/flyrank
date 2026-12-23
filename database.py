@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 
@@ -19,16 +20,36 @@ def initialize_db(db_name: str) -> bool:
             if row_count <= 0:
                 tasks = [
                 (1, 'Create weekly progress reports for my group thesis', 0),
-                (2, 'Check my email inbox', 1),
+                (2, 'Check my email and Indeed inbox', 1),
                 (3, 'Search for tech-related internships', 0)
                 ]
                 cursor.executemany(
                     "INSERT INTO tasks (id, title, done) VALUES (?, ?, ?)", tasks
                 )
             conn.commit()
-
+            conn.close()
         print(f"Successfully initialized {db_name}")
         return True
     except sqlite3.Error:
         print(f"problem intializing database: {db_name}")
         return False
+
+
+def fetch_all(db_name: str):
+    try:
+        with sqlite3.connect(db_name) as conn:
+            cursor = conn.cursor()
+            rows = cursor.execute("SELECT * FROM tasks").fetchall()[:]
+            return rows
+    except sqlite3.Error:
+        print(f"unsuccessful fetch all: {db_name}")
+
+
+def fetch_task(db_name: str, task_id: int):
+    try:
+        with sqlite3.connect(db_name) as conn:
+            cursor = conn.cursor()
+            rows = cursor.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            return rows
+    except sqlite3.Error:
+        print(f"unsuccessful ID fetch: {db_name, task_id}")

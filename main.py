@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from database import initialize_db
+from database import initialize_db, fetch_all, fetch_task
 
 
 tasks = [
@@ -29,15 +29,15 @@ async def status():
 @app.get("/tasks")
 async def get_tasks():
     """Lists all tasks."""
-    return tasks
+    return fetch_all("tasks.db")
 
 
 @app.get("/tasks/{id}")
 async def get_task(id: int):
     """Lists a speific task by ID"""
-    for task in tasks:
-        if task["id"] == id:
-            return task
+    result = fetch_task("tasks.db", id)
+    if result is not None:
+        return result
 
     return JSONResponse(
         status_code=404,
