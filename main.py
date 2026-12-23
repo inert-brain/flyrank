@@ -2,7 +2,7 @@ from venv import create
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from database import initialize_db, fetch_all, fetch_task, insert_task
+from database import initialize_db, fetch_all, fetch_task, insert_task, put_task, remove_task
 
 
 tasks = [
@@ -154,17 +154,12 @@ async def update_task(id: int, req: Request):
         )
 
 
-    for task in tasks:
-        if task["id"] == id:
-            if title:
-                task["title"] = title
-            if "done" in body:
-                task["done"] = done
-            new_task = task
-            return JSONResponse(
-                status_code=200,
-                content = new_task
-            )
+    updated_task = put_task("tasks.db", id, title, done)
+    if updated_task:
+        return JSONResponse(
+            status_code=200,
+            content = updated_task
+        )
 
     return JSONResponse(
         status_code=404,
@@ -175,10 +170,9 @@ async def update_task(id: int, req: Request):
 @app.delete("/tasks/{id}")
 async def delete_task(id: int):
     """Deletes a task."""
-    for i, task in enumerate(tasks):
-        if task["id"] == id:
-            tasks.pop(i)
-            return Response(status_code=204)
+    deletion_status = remove_task("tasks.db", id)
+    if deletion_status:
+        return Response(status_code=204)
 
     return JSONResponse(
         status_code=404,

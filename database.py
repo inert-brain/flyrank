@@ -1,4 +1,5 @@
 import json
+import logging
 import sqlite3
 
 
@@ -66,4 +67,41 @@ def insert_task(db_name: str, task_title: str):
         return new_id
     except sqlite3.Error:
         print(f"Unsuccessful insertion {db_name, task_title}")
+        return None
+
+
+def put_task(db_name: str, task_id: int, task_title: str | None, task_done: bool | None):
+    try:
+        with sqlite3.connect(db_name) as conn:
+            conn.row_factory = sqlite3.Row
+            cursor = conn.cursor()
+            existing_task = cursor.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+
+            if existing_task:
+                task_title = task_title if (task_title is not None) else existing_task["title"]
+                task_done = task_done if (task_done is not None) else existing_task["done"]
+                cursor.execute("""
+                    UPDATE tasks
+                    SET title = ?, done = ?
+                    WHERE id = ?
+                    """, (task_title, task_done, task_id))
+                conn.commit()
+                return {"id": task_id, "title": task_title, "done": task_done}
+
+            return None
+
+    except sqlite3.Error:
+        print("Unsuccessful insertion for %r", task_title)
+        return None
+
+
+
+def remove_task(db_name: str, task_id):
+    try:
+        with sqlite3.connect(db_name) as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+            return True
+    except sqlite3.Error:
+        print(f"Unsuccessful deletion for {task_id}")
         return None
