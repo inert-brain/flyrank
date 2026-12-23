@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
+from database import initialize_db
 
 
 tasks = [
@@ -7,6 +8,9 @@ tasks = [
     {"id": 2, "title": "Check my email inbox", "done": True},
     {"id": 3, "title": "Search for tech-related internships ", "done": False}
 ]
+
+
+initialize_db("tasks.db")
 
 app = FastAPI()
 
