@@ -1,6 +1,8 @@
+from venv import create
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from database import initialize_db, fetch_all, fetch_task
+from database import initialize_db, fetch_all, fetch_task, insert_task
 
 
 tasks = [
@@ -82,14 +84,9 @@ async def create_task(req: Request):
             content={"error": "Title must be a non-empty string"},
         )
 
-    new_id = 0
-    for task in tasks:
-       new_id = max(task["id"], new_id)
-    new_id += 1
-
-    new_task = {"id": new_id, "title": title, "done": False}
-    tasks.append(new_task)
-    return JSONResponse(status_code=201, content = new_task)
+    insertion_id = insert_task("tasks.db", title)
+    response = {"id": insertion_id, "title": title, "done": False}
+    return JSONResponse(status_code=201, content = response)
 
 
 

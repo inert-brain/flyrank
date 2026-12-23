@@ -53,3 +53,17 @@ def fetch_task(db_name: str, task_id: int):
             return rows
     except sqlite3.Error:
         print(f"unsuccessful ID fetch: {db_name, task_id}")
+
+
+def insert_task(db_name: str, task_title: str):
+    try:
+        with sqlite3.connect(db_name) as conn:
+            cursor = conn.cursor()
+            cursor.execute("INSERT INTO tasks (title, done) VALUES (?, 0)", (task_title,))
+            conn.commit()
+
+            new_id = cursor.lastrowid
+        return new_id
+    except sqlite3.Error:
+        print(f"Unsuccessful insertion {db_name, task_title}")
+        return None
