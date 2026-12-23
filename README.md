@@ -74,3 +74,16 @@ to find it. Use the ID returned by POST to update the task with
 | `GET /tasks/{id}` | [Task details](screenshots/Screenshot%20From%202026-11-26%2000-30-33.png) |
 | `PUT /tasks/{id}` | [Request](screenshots/Screenshot%20From%202026-11-26%2000-30-39.png), [response](screenshots/Screenshot%20From%202026-11-26%2000-30-45.png) |
 | `DELETE /tasks/{id}` | [Delete response](screenshots/Screenshot%20From%202026-11-26%2000-31-40.png), [repeat request](screenshots/Screenshot%20From%202026-11-26%2000-32-04.png) |
+
+
+## Week 3: Output per query
+1. SELECT * FROM tasks; 
+    Returned the entire table
+2. SELECT * FROM tasks WHERE done = 1;
+    Returned none (no task was marked done)
+3. SELECT COUNT() FROM tasks;
+    Returned a column named "COUNT(*)" with a row containing the number 4
+4. UPDATE tasks SET done = 1; 
+    Returned only a line in the terminal indicating a successful query execution
+5. DELETE FROM tasks WHERE done = 1; 
+    Returned only a line in the terminal indicating a successful query execution
