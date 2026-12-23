@@ -1,6 +1,6 @@
 # Task API
 
-A FastAPI to-do list API for creating, listing, updating, and deleting tasks. Tasks are stored in memory. Restarting the server restores the three sample tasks.
+A FastAPI to-do list API for creating, listing, updating, and deleting tasks. Tasks are persisted in a local SQLite database (`tasks.db`), so data survives server restarts.
 
 ## Install and run
 
@@ -18,7 +18,46 @@ Start the server with:
 python -m uvicorn main:app --port 3000
 ```
 
+On startup, the app automatically creates `tasks.db`, creates the `tasks` table if it does not exist, and seeds three example tasks only when the table is empty — no manual database setup is required.
+
 Open [http://localhost:3000/health](http://localhost:3000/health) to check that the server is running.
+
+## Database (SQLite)
+
+### Why SQLite
+- **Single file:** The entire database lives in one local file (`tasks.db`).
+- **Zero setup:** No separate database server to install or run, and Python includes `sqlite3` in its standard library.
+- **Persistence:** Unlike the previous in-memory list, tasks survive server restarts while keeping the API endpoints unchanged.
+
+### Where the database file is stored
+- The database file is stored at `tasks.db` in the repository root.
+- It is created automatically the first time the server starts (via `initialize_db("tasks.db")` in `main.py`).
+- It is typically added to `.gitignore` so each fresh clone starts cleanly with the three seeded example tasks.
+
+### Database viewer screenshot
+
+![SQLite database viewer showing the tasks table](screenshots/db_crud.png)
+
+### Example SQL queries (Stage 4)
+
+Queries executed against `tasks.db` and their observed outputs:
+
+```sql
+-- 1. List every task (returned the entire table)
+SELECT * FROM tasks;
+
+-- 2. Show only completed tasks (returned none when no task was marked done)
+SELECT * FROM tasks WHERE done = 1;
+
+-- 3. Count all tasks (returned a COUNT(*) column with value 4)
+SELECT COUNT(*) FROM tasks;
+
+-- 4. Mark every task as completed (succeeded with a confirmation line in the terminal)
+UPDATE tasks SET done = 1;
+
+-- 5. Delete all completed tasks (succeeded with a confirmation line in the terminal)
+DELETE FROM tasks WHERE done = 1;
+```
 
 ## Endpoints
 
@@ -74,16 +113,3 @@ to find it. Use the ID returned by POST to update the task with
 | `GET /tasks/{id}` | [Task details](screenshots/Screenshot%20From%202026-11-26%2000-30-33.png) |
 | `PUT /tasks/{id}` | [Request](screenshots/Screenshot%20From%202026-11-26%2000-30-39.png), [response](screenshots/Screenshot%20From%202026-11-26%2000-30-45.png) |
 | `DELETE /tasks/{id}` | [Delete response](screenshots/Screenshot%20From%202026-11-26%2000-31-40.png), [repeat request](screenshots/Screenshot%20From%202026-11-26%2000-32-04.png) |
-
-
-## Week 3: Output per query
-1. SELECT * FROM tasks; 
-    Returned the entire table
-2. SELECT * FROM tasks WHERE done = 1;
-    Returned none (no task was marked done)
-3. SELECT COUNT() FROM tasks;
-    Returned a column named "COUNT(*)" with a row containing the number 4
-4. UPDATE tasks SET done = 1; 
-    Returned only a line in the terminal indicating a successful query execution
-5. DELETE FROM tasks WHERE done = 1; 
-    Returned only a line in the terminal indicating a successful query execution
