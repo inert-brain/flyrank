@@ -1,18 +1,14 @@
-from venv import create
-
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from database import initialize_db, fetch_all, fetch_task, insert_task, put_task, remove_task
+from dotenv import load_dotenv
+import os
 
 
-tasks = [
-    {"id": 1, "title": "Create weekly progress reports for my group thesis", "done": False},
-    {"id": 2, "title": "Check my email inbox", "done": True},
-    {"id": 3, "title": "Search for tech-related internships ", "done": False}
-]
+load_dotenv()
+db_url = os.environ["DATABASE_URL"]
 
-
-initialize_db("tasks.db")
+initialize_db(db_url)
 
 app = FastAPI()
 
@@ -31,13 +27,13 @@ async def status():
 @app.get("/tasks")
 async def get_tasks():
     """Lists all tasks."""
-    return fetch_all("tasks.db")
+    return fetch_all(db_url)
 
 
 @app.get("/tasks/{id}")
 async def get_task(id: int):
     """Lists a speific task by ID"""
-    result = fetch_task("tasks.db", id)
+    result = fetch_task(db_url, id)
     if result is not None:
         return result
 
@@ -84,7 +80,9 @@ async def create_task(req: Request):
             content={"error": "Title must be a non-empty string"},
         )
 
-    insertion_id = insert_task("tasks.db", title)
+    insertion_id = insert_task(db_url, title)
+    if insertion_id is None:
+        return JSONResponse(status_code=500, content={"error": "Failed to create task"})
     response = {"id": insertion_id, "title": title, "done": False}
     return JSONResponse(status_code=201, content = response)
 
@@ -154,7 +152,7 @@ async def update_task(id: int, req: Request):
         )
 
 
-    updated_task = put_task("tasks.db", id, title, done)
+    updated_task = put_task(db_url, id, title, done)
     if updated_task:
         return JSONResponse(
             status_code=200,
@@ -170,7 +168,7 @@ async def update_task(id: int, req: Request):
 @app.delete("/tasks/{id}")
 async def delete_task(id: int):
     """Deletes a task."""
-    deletion_status = remove_task("tasks.db", id)
+    deletion_status = remove_task(db_url, id)
     if deletion_status:
         return Response(status_code=204)
 

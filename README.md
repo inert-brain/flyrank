@@ -1,28 +1,58 @@
 # Task API
 
-A FastAPI to-do list API for creating, listing, updating, and deleting tasks. Tasks are persisted in a local SQLite database (`tasks.db`), so data survives server restarts.
+A FastAPI to-do list API for creating, listing, updating, and deleting tasks. Tasks are persisted in **PostgreSQL** running in **Docker** with a named volume (`pgdata`), and the app + database start together with one command (`docker compose up`).
 
-## Install and run
+## Run with Docker Compose (recommended)
 
-From the repository root, set up a virtual environment in Bash. This project was tested with Python 3.15.
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install fastapi==0.165.0 uvicorn==0.54.0
-```
-
-Start the server with:
+1. Copy `.env.example` to `.env` and adjust the values if needed (`.env` is gitignored):
 
 ```bash
-python -m uvicorn main:app --port 3000
+cp .env.example .env
 ```
 
-On startup, the app automatically creates `tasks.db`, creates the `tasks` table if it does not exist, and seeds three example tasks only when the table is empty — no manual database setup is required.
+2. Start both PostgreSQL and the FastAPI app:
 
-Open [http://localhost:3000/health](http://localhost:3000/health) to check that the server is running.
+```bash
+docker compose up --build
+```
 
-## Database (SQLite)
+- FastAPI runs at [http://localhost:3000](http://localhost:3000) (interactive Swagger UI at [http://localhost:3000/docs](http://localhost:3000/docs)).
+- PostgreSQL runs as the `db` service on port `5432` with data persisted in the named Docker volume `pgdata`.
+- A `healthcheck` (`pg_isready`) ensures the app waits until PostgreSQL is ready before starting.
+- On startup, `initialize_db(db_url)` creates the `tasks` table if it does not exist and seeds three example tasks only when the table is empty.
+
+## Swapping storage to PostgreSQL
+
+The storage layer in [database.py](database.py) was migrated from `sqlite3` to `psycopg` (PostgreSQL).
+
+**Honest note on what changed in `main.py`:** the route paths, HTTP methods, request bodies, and validation logic stayed the same. Only small wiring updates were made in `main.py`: loading `DATABASE_URL` from `.env` via `python-dotenv`, passing `db_url` instead of a filename into the `database.py` functions, and returning `500` if `insert_task` returns `None`.
+
+## Proving persistence across restarts
+
+To verify data survives restarting both the app and the PostgreSQL container:
+
+1. Start the stack with `docker compose up --build`.
+2. Open [http://localhost:3000/docs](http://localhost:3000/docs) and create or delete a task (for example, `POST /tasks` or `DELETE /tasks/1`).
+3. Stop and restart both containers **without** removing the volume:
+
+```bash
+docker compose down
+docker compose up
+```
+
+4. Call `GET /tasks` again — the previous changes are still present because Postgres stores its data in the `pgdata` Docker volume.
+
+*(Note: `docker compose down -v` **removes** the named volume and resets the database to a fresh state.)*
+
+## Swagger UI check (current run)
+
+Verified against `http://localhost:3000/docs`:
+
+- `PUT /tasks/2` with invalid JSON (`{"done": fafds}`) → `400 Bad Request` (`{"error": "Invalid request body"}`)
+- `DELETE /tasks/1` → `204 No Content`
+- `GET /tasks` → `200 OK`, returning the remaining tasks (`id` 2 and 3)
+
+## Previous stage: Database (SQLite)
 
 ### Why SQLite
 - **Single file:** The entire database lives in one local file (`tasks.db`).

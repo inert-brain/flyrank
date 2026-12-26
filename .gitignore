@@ -1,1 +1,5 @@
 tasks.db
+__pycache__/
+.fastapicloud/
+.env
+.venv/
