@@ -2,10 +2,18 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from database import initialize_db, fetch_all, fetch_task, insert_task, put_task, remove_task
 from dotenv import load_dotenv
+from supabase import Client, create_client
+from supabase_auth.errors import AuthApiError
 import os
 
 
 load_dotenv()
+
+supabase: Client = create_client(
+    os.environ["SUPABASE_URL"],
+    os.environ["SUPABASE_KEY"],
+)
+
 db_url = os.environ["DATABASE_URL"]
 
 initialize_db(db_url)
@@ -176,3 +184,69 @@ async def delete_task(id: int):
         status_code=404,
         content={"error": "Unknown id"}
     )
+
+
+@app.post("/auth/signup")
+async def signup(req: Request):
+    try:
+        body = await req.json()
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    email = body.get("email")
+    password = body.get("password")
+
+    if not isinstance(email, str) or not email.strip():
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    if not isinstance(password, str) or not password.strip():
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    try:
+        res = supabase.auth.sign_up({"email": email.strip(), "password": password})
+        if res.user is None:
+            return JSONResponse(status_code=400, content={"error": "Bad Request"})
+        return JSONResponse(
+            status_code=201,
+            content={"user": res.user.model_dump(mode="json")},
+        )
+    except AuthApiError as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+
+
+@app.post("/auth/login")
+async def login(req: Request):
+    try:
+        body = await req.json()
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    email = body.get("email")
+    password = body.get("password")
+
+    if not isinstance(email, str) or not email.strip():
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    if not isinstance(password, str) or not password.strip():
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
+
+    try:
+        res = supabase.auth.sign_in_with_password({"email": email.strip(), "password": password})
+        if res.user is None or res.session is None:
+            return JSONResponse(status_code=401, content={"error": "Invalid login credentials"})
+        return JSONResponse(
+            status_code=200,
+            content={
+                "access_token": res.session.access_token,
+                "refresh_token": res.session.refresh_token,
+            },
+        )
+
+    except AuthApiError as e:
+        return JSONResponse(status_code=401, content={"error": "Invalid login credenttaisl"})
