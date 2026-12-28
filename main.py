@@ -263,8 +263,7 @@ async def public_info():
 @app.get("/protected/profile")
 async def protected_profile(req: Request):
     try:
-        header = req.headers.get("Authorization")
-        auth_header = header.get("Authorization")
+        auth_header = req.headers.get("Authorization")
         if not auth_header:
             return JSONResponse(
                 status_code=401,
@@ -280,6 +279,16 @@ async def protected_profile(req: Request):
             )
 
         token = parts[1]
-        return JSONResponse(status_code=200)
-    except ValueError:
+        res = supabase.auth.get_user(token)
+        if res is None or res.user is None:
+            return JSONResponse(status_code=401, content={"error": "Invalid or expired token"})
+        return JSONResponse(
+            status_code=200,
+            content={
+                "id": res.user.id,
+                "email": res.user.email,
+                "created_at": str(res.user.created_at),
+            },
+        )
+    except AuthApiError:
         return JSONResponse(status_code=400, content={"error": "Bad Request"})
