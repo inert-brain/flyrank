@@ -1,16 +1,28 @@
 # Task API
 
-A FastAPI to-do list API for creating, listing, updating, and deleting tasks. Tasks are persisted in **PostgreSQL** running in **Docker** with a named volume (`pgdata`), and the app + database start together with one command (`docker compose up`).
+A FastAPI to-do list API with **Supabase Auth (JWT)** authentication and **PostgreSQL** persistence running in **Docker Compose**. Tasks are stored in PostgreSQL with a named volume (`pgdata`), while user sign-up, login, logout, and token verification are handled by Supabase Auth with a reusable FastAPI Bearer dependency (`HTTPBearer`).
 
-## Run with Docker Compose (recommended)
+## Environment variables
 
-1. Copy `.env.example` to `.env` and adjust the values if needed (`.env` is gitignored):
+Create a local `.env` file (gitignored — never commit real keys) based on `.env.example`:
 
-```bash
-cp .env.example .env
+```env
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=changeme
+POSTGRES_DB=tasks
+DATABASE_URL=postgresql://postgres:changeme@db:5432/tasks
+
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_KEY=your_anon_key
+PORT=3000
 ```
 
-2. Start both PostgreSQL and the FastAPI app:
+- Copy `SUPABASE_URL` (**Project URL**) and `SUPABASE_KEY` (**anon key**, never `service_role`) from **Supabase Dashboard → Project Settings → API**.
+- For local practice, turn off **Confirm email** under *Authentication → Sign In / Providers → Email* so new signups can log in immediately.
+
+## Run with Docker Compose
+
+Start both PostgreSQL and the FastAPI app with one command:
 
 ```bash
 docker compose up --build
@@ -20,6 +32,58 @@ docker compose up --build
 - PostgreSQL runs as the `db` service on port `5432` with data persisted in the named Docker volume `pgdata`.
 - A `healthcheck` (`pg_isready`) ensures the app waits until PostgreSQL is ready before starting.
 - On startup, `initialize_db(db_url)` creates the `tasks` table if it does not exist and seeds three example tasks only when the table is empty.
+
+## Auth endpoints (Supabase Auth + JWT)
+
+| Method | Path | Auth Required | Description | Status Codes |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/signup` | No | Create a new user account via Supabase Auth | `201`, `400` |
+| POST | `/auth/login` | No | Authenticate and return `access_token` + `refresh_token` | `200`, `400`, `401` |
+| POST | `/auth/logout` | Yes (`Authorization: Bearer <token>`) | End the user's session | `204`, `401` |
+| GET | `/protected/profile` | Yes (`Authorization: Bearer <token>`) | Return safe metadata (`id`, `email`, `created_at`) for the authenticated user | `200`, `401` |
+| GET | `/protected/dashboard` | Yes (`Authorization: Bearer <token>`) | Second protected route reusing the same `Depends(authenticate_user)` guard | `200`, `401` |
+| GET | `/public/info` | No | Public endpoint open to anyone | `200` |
+
+### Reusable guard & error format
+- Token extraction and verification live in a single FastAPI dependency (`authenticate_user`) using `HTTPBearer(auto_error=False)` and `supabase.auth.get_user(token)`.
+- A custom `@app.exception_handler(HTTPException)` formats auth errors as `{"error": "..."}` (`"Access token required"` or `"Invalid or expired token"`).
+- `HTTPBearer` enables the **Authorize** padlock icon in Swagger UI automatically.
+
+### Quick `curl` verification
+
+```bash
+# 1. Sign up (201)
+curl -i -X POST http://localhost:3000/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"password123"}'
+
+# 2. Log in and capture access_token (200)
+TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com","password":"password123"}' \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['access_token'])")
+
+# 3. Call protected route without token (401)
+curl -i http://localhost:3000/protected/profile
+
+# 4. Call protected route with valid token (200)
+curl -i http://localhost:3000/protected/profile \
+  -H "Authorization: Bearer $TOKEN"
+
+# 5. Call protected route with tampered token (401)
+curl -i http://localhost:3000/protected/profile \
+  -H "Authorization: Bearer ${TOKEN}x"
+
+# 6. Log out (204)
+curl -i -X POST http://localhost:3000/auth/logout \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Swagger UI Bearer Auth screenshots
+
+![Swagger UI showing protected routes with padlock icons](screenshots/w4_padlock.png)
+
+![Swagger UI Authorize dialog with Bearer token](screenshots/W4_padlock.png)
 
 ## Swapping storage to PostgreSQL
 

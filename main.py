@@ -2,6 +2,7 @@ from multiprocessing import Value
 
 from fastapi import FastAPI, Request, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from database import initialize_db, fetch_all, fetch_task, insert_task, put_task, remove_task
 from dotenv import load_dotenv
 from supabase import Client, create_client
@@ -25,6 +26,8 @@ app = FastAPI()
 @app.exception_handler(HTTPException)
 async def http_exception_handler(req: Request, exc: HTTPException):
     return JSONResponse(status_code=exc.status_code, content={"error": exc.detail})
+
+bearer_scheme = HTTPBearer(auto_error=False)
 
 @app.get("/")
 async def root():
@@ -266,16 +269,13 @@ async def public_info():
     )
 
 
-def authenticate_user(req: Request):
-    auth_header = req.headers.get("Authorization")
-    if not auth_header:
+def authenticate_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+):
+    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
         raise HTTPException(status_code=401, detail="Access token required")
 
-    parts = auth_header.split()
-    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
-        raise HTTPException(status_code=401, detail="Access token required")
-
-    token = parts[1]
+    token = credentials.credentials
     try:
         res = supabase.auth.get_user(token)
         if res is None or res.user is None:
@@ -283,7 +283,6 @@ def authenticate_user(req: Request):
         return res.user
     except AuthApiError:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
-
 
 @app.get("/protected/profile")
 async def protected_profile(user=Depends(authenticate_user)):
