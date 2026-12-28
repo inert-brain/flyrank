@@ -250,3 +250,36 @@ async def login(req: Request):
 
     except AuthApiError as e:
         return JSONResponse(status_code=401, content={"error": "Invalid login credenttaisl"})
+
+
+@app.get("/public/info")
+async def public_info():
+    return JSONResponse(
+        status_code=200,
+        content={"message": "Welcome stranger! This info is public."}
+    )
+
+
+@app.get("/protected/profile")
+async def protected_profile(req: Request):
+    try:
+        header = req.headers.get("Authorization")
+        auth_header = header.get("Authorization")
+        if not auth_header:
+            return JSONResponse(
+                status_code=401,
+                content={"error": "Access token required"}
+            )
+
+        parts = auth_header.split()
+
+        if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
+            return JSONResponse(
+                status_code=401,
+                content={"error": "Access token required"}
+            )
+
+        token = parts[1]
+        return JSONResponse(status_code=200)
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "Bad Request"})
